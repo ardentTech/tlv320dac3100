@@ -1056,7 +1056,7 @@ impl<I2C: I2c> TLV320DAC3100<I2C> {
 
         let mut reg_val = self.read_reg(1, HPL_DRIVER)?;
         set_bits(&mut reg_val, pga, 3, 0b0111_1000);
-        set_bits(&mut reg_val, hpl_muted as u8, 2, 0b0000_0100);
+        set_bits(&mut reg_val, !hpl_muted as u8, 2, 0b0000_0100);
         self.write_reg(1, HPL_DRIVER, reg_val)
     }
 
