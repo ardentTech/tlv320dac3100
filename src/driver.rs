@@ -461,7 +461,7 @@ impl<I2C: I2c> TLV320DAC3100<I2C> {
         ramp_up: &mut HpRampUp,
     ) -> Result<(), TLV320DAC3100Error<I2C::Error>> {
         let reg_val = self.read_reg(1, HP_OUTPUT_DRIVERS_POP_REMOVAL_SETTINGS)?;
-        *optimize_power_down_pop = (reg_val & 0b1000_0000) == 1;
+        *optimize_power_down_pop = get_bits(reg_val, 1, 7) == 1;
         *power_on = (reg_val & 0b111_1000).try_into().unwrap();
         *ramp_up = (reg_val & 0b110).try_into().unwrap();
         Ok(())
@@ -651,8 +651,8 @@ impl<I2C: I2c> TLV320DAC3100<I2C> {
     pub fn get_pll_p_and_r_values(&mut self, powered: &mut bool, p: &mut u8, r: &mut u8) -> Result<(), TLV320DAC3100Error<I2C::Error>> {
         let reg_val = self.read_reg(0, PLL_P_AND_R_VALUES)?;
         *powered = get_bits(reg_val, 1, 7) == 1;
-        *p = get_bits(reg_val, 3, 4);
-        *r = 0b1111 & reg_val;
+        *p = match get_bits(reg_val, 3, 4) { 0 => 8, p_val => p_val };
+        *r = match get_bits(reg_val, 4, 0) { 0 => 16, r_val => r_val };
         Ok(())
     }
 
@@ -730,7 +730,7 @@ impl<I2C: I2c> TLV320DAC3100<I2C> {
 
     pub fn set_class_d_spk_amp(&mut self, powered_up: bool) -> Result<(), TLV320DAC3100Error<I2C::Error>> {
         let mut reg_val = self.read_reg(1, CLASS_D_SPEAKER_AMPLIFIER)?;
-        reg_val |= (powered_up as u8) << 7;
+        set_bits(&mut reg_val, powered_up as u8, 7, 0b1000_0000);
         self.write_reg(1, CLASS_D_SPEAKER_AMPLIFIER, reg_val)
     }
 
@@ -1192,7 +1192,7 @@ impl<I2C: I2c> TLV320DAC3100<I2C> {
         if r == 0 || r > 16 { return Err(TLV320DAC3100Error::InvalidArgument) }
 
         let mut reg_val = (powered as u8) << 7;
-        reg_val |= (if p == 0 { 0x0 } else { p }) << 4;
+        reg_val |= (if p == 8 { 0x0 } else { p }) << 4;
         reg_val |= if r == 16 { 0x0 } else { r };
         self.write_reg(0, PLL_P_AND_R_VALUES, reg_val)
     }
