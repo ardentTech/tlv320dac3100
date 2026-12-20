@@ -775,6 +775,24 @@ fn get_hp_driver_control_ok() {
 }
 
 #[test]
+fn get_hp_output_drivers_pop_removal_settings_ok() {
+    let expectations = [
+        i2c_page_set(1),
+        i2c_reg_read(HP_OUTPUT_DRIVERS_POP_REMOVAL_SETTINGS, 0b1000_0000),
+    ];
+    let mut i2c = I2cMock::new(&expectations);
+    let mut driver = TLV320DAC3100::new(&mut i2c);
+    let mut optimize_power_down_pop = false;
+    let mut power_on = HpPowerOn::Time304ms;
+    let mut ramp_up = HpRampUp::Time3_9ms;
+    driver.get_hp_output_drivers_pop_removal_settings(&mut optimize_power_down_pop, &mut power_on, &mut ramp_up).unwrap();
+    assert!(optimize_power_down_pop);
+    assert_eq!(power_on, HpPowerOn::Time0us);
+    assert_eq!(ramp_up, HpRampUp::Time0ms);
+    i2c.done();
+}
+
+#[test]
 fn get_hpl_driver_ok() {
     let expectations = [
         i2c_page_set(1),
@@ -1129,6 +1147,25 @@ fn get_pll_p_and_r_values_ok() {
 }
 
 #[test]
+fn get_pll_p_and_r_values_max_ok() {
+    // Fields of 0 encode P = 8 and R = 16
+    let expectations = [
+        i2c_page_set(0),
+        i2c_reg_read(PLL_P_AND_R_VALUES, 0x80),
+    ];
+    let mut i2c = I2cMock::new(&expectations);
+    let mut driver = TLV320DAC3100::new(&mut i2c);
+    let mut powered = false;
+    let mut p: u8 = 0x7;
+    let mut r: u8 = 0x9;
+    driver.get_pll_p_and_r_values(&mut powered, &mut p, &mut r).unwrap();
+    assert!(powered);
+    assert_eq!(p, 8);
+    assert_eq!(r, 16);
+    i2c.done();
+}
+
+#[test]
 fn get_right_analog_volume_to_hpr_ok() {
     let expectations = [
         i2c_page_set(1),
@@ -1286,6 +1323,20 @@ fn set_class_d_speaker_amplifier_ok() {
     let mut i2c = I2cMock::new(&expectations);
     let mut driver = TLV320DAC3100::new(&mut i2c);
     driver.set_class_d_spk_amp(true).unwrap();
+    i2c.done();
+}
+
+#[test]
+fn set_class_d_speaker_amplifier_power_down_ok() {
+    let expectations = [
+        i2c_page_set(1),
+        i2c_reg_read(CLASS_D_SPEAKER_AMPLIFIER, 0b1000_0110),
+        i2c_page_set(1),
+        i2c_reg_write(CLASS_D_SPEAKER_AMPLIFIER, 0b0000_0110),
+    ];
+    let mut i2c = I2cMock::new(&expectations);
+    let mut driver = TLV320DAC3100::new(&mut i2c);
+    driver.set_class_d_spk_amp(false).unwrap();
     i2c.done();
 }
 
@@ -1845,7 +1896,7 @@ fn set_hpl_driver_ok() {
         i2c_page_set(1),
         i2c_reg_read(HPL_DRIVER, 0b0100_1010),
         i2c_page_set(1),
-        i2c_reg_write(HPL_DRIVER, 0b0001_0110),
+        i2c_reg_write(HPL_DRIVER, 0b0001_0010),
     ];
     let mut i2c = I2cMock::new(&expectations);
     let mut driver = TLV320DAC3100::new(&mut i2c);
@@ -2044,6 +2095,19 @@ fn set_pll_p_and_r_values_ok() {
     let mut i2c = I2cMock::new(&expectations);
     let mut driver = TLV320DAC3100::new(&mut i2c);
     driver.set_pll_p_and_r_values(true, 3, 2).unwrap();
+    i2c.done();
+}
+
+#[test]
+fn set_pll_p_and_r_values_max_ok() {
+    // Fields of 0 encode P = 8 and R = 16, and the PLL stays powered down
+    let expectations = [
+        i2c_page_set(0),
+        i2c_reg_write(PLL_P_AND_R_VALUES, 0x00),
+    ];
+    let mut i2c = I2cMock::new(&expectations);
+    let mut driver = TLV320DAC3100::new(&mut i2c);
+    driver.set_pll_p_and_r_values(false, 8, 16).unwrap();
     i2c.done();
 }
 
